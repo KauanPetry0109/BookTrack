@@ -1,121 +1,298 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BooksContext } from '../contexts/BooksContext.js'
-import { useLocalStorage } from './useLocalStorage.js'
-import { addBookToCollection, removeBookFromCollection, updateBookInCollection } from '../utils/bookCollection.js'
-import { authenticateLocalAccount, createLocalAccount } from '../services/localAccounts.js'
+import { supabase } from '../lib/supabase.js'
+import {
+  clearUserBooks,
+  fetchUserBooks,
+  fromLegacyBook,
+  insertImportedBooks,
+  insertUserBook,
+  removeUserBook,
+  updateUserBook,
+} from '../services/bookRepository.js'
+import { authErrorMessage } from '../services/supabaseErrors.js'
 
-function readStoredValue(key, fallback) {
-  try {
-    const stored = window.localStorage.getItem(key)
-    return stored ? JSON.parse(stored) : fallback
-  } catch {
-    return fallback
+function getUser(session) {
+  const authUser = session?.user
+  if (!authUser) return null
+  const metadata = authUser.user_metadata || {}
+  return {
+    id: authUser.id,
+    name: metadata.display_name || metadata.name || metadata.full_name || authUser.email?.split('@')[0] || 'Leitor',
+    email: authUser.email || '',
+    createdAt: authUser.created_at || '',
   }
 }
 
 export function BooksProvider({ children }) {
-  const [storedAccounts, setStoredAccounts] = useLocalStorage('booktrack.accounts', [])
-  const [activeAccountId, setActiveAccountId] = useLocalStorage('booktrack.session', '')
-  const accounts = Array.isArray(storedAccounts) ? storedAccounts : []
-  const accountsRef = useRef(accounts)
-  const activeAccount = accounts.find((account) => account.id === activeAccountId) || null
-  const books = Array.isArray(activeAccount?.books) ? activeAccount.books : []
-  const settings = activeAccount?.settings || { name: activeAccount?.name || 'Leitor' }
-  const user = activeAccount ? {
-    id: activeAccount.id,
-    name: activeAccount.name,
-    email: activeAccount.email,
-    createdAt: activeAccount.createdAt,
-  } : null
+  const [session, setSession] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
+  const [storedBooks, setStoredBooks] = useState([])
+  const [booksOwnerId, setBooksOwnerId] = useState(null)
+  const [booksStatus, setBooksStatus] = useState('loading')
+  const [booksError, setBooksError] = useState('')
+  const sessionRef = useRef(null)
+  const user = getUser(session)
 
-  const commitAccounts = (nextAccounts) => {
-    accountsRef.current = nextAccounts
-    setStoredAccounts(nextAccounts)
-  }
+  useEffect(() => {
+    if (!supabase) {
+      setAuthError('Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY para conectar o BookTrack.')
+      setAuthLoading(false)
+      setBooksStatus('ready')
+      return undefined
+    }
 
-  const updateActiveAccount = (update) => {
-    if (!activeAccountId) return
-    const nextAccounts = accountsRef.current.map((account) => (
-      account.id === activeAccountId ? update(account) : account
-    ))
-    commitAccounts(nextAccounts)
-  }
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      const previousUserId = sessionRef.current?.user?.id
+      const nextUserId = nextSession?.user?.id
+      sessionRef.current = nextSession
+      setSession(nextSession)
+      setAuthError('')
+      setAuthLoading(false)
+      if (previousUserId !== nextUserId) {
+        setStoredBooks([])
+        setBooksOwnerId(null)
+        setBooksStatus(nextUserId ? 'loading' : 'ready')
+        setBooksError('')
+      }
+    })
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return
+      if (error) {
+        sessionRef.current = null
+        setSession(null)
+        setAuthError(authErrorMessage(error))
+      } else {
+        sessionRef.current = data.session
+        setSession(data.session)
+      }
+      setAuthLoading(false)
+    }).catch(() => {
+      if (!active) return
+      sessionRef.current = null
+      setSession(null)
+      setAuthError('Não foi possível restaurar a sessão. Entre novamente.')
+      setAuthLoading(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (authLoading) return undefined
+    if (!user?.id) {
+      setStoredBooks([])
+      setBooksOwnerId(null)
+      setBooksStatus('ready')
+      setBooksError('')
+      return undefined
+    }
+
+    let active = true
+    const userId = user.id
+    setStoredBooks([])
+    setBooksOwnerId(null)
+    setBooksStatus('loading')
+    setBooksError('')
+
+    fetchUserBooks(userId).then((nextBooks) => {
+      if (!active || sessionRef.current?.user?.id !== userId) return
+      setStoredBooks(nextBooks)
+      setBooksOwnerId(userId)
+      setBooksStatus('ready')
+    }).catch((error) => {
+      if (!active || sessionRef.current?.user?.id !== userId) return
+      setStoredBooks([])
+      setBooksOwnerId(userId)
+      setBooksError(error.message)
+      setBooksStatus('error')
+    })
+
+    return () => { active = false }
+  }, [authLoading, user?.id])
+
+  const books = booksOwnerId === user?.id ? storedBooks : []
+  const settings = { name: user?.name || 'Leitor' }
 
   const registerAccount = async ({ name, email, password }) => {
-    const result = await createLocalAccount(accountsRef.current, { name, email, password }, {
-      books: readStoredValue('booktrack.books', []),
-      settings: readStoredValue('booktrack.settings', {}),
+    if (!supabase) throw new Error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.')
+    const cleanName = name.trim()
+    const cleanEmail = email.trim().toLowerCase()
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: { display_name: cleanName },
+        emailRedirectTo: `${window.location.origin}/entrar`,
+      },
     })
-    const { account } = result
-    commitAccounts(result.accounts)
-    setActiveAccountId(account.id)
+    if (error) throw new Error(authErrorMessage(error, 'register'))
+    return { requiresEmailConfirmation: !data.session }
   }
 
   const loginAccount = async ({ email, password }) => {
-    const account = await authenticateLocalAccount(accountsRef.current, { email, password })
-    setActiveAccountId(account.id)
-  }
-
-  const logout = () => setActiveAccountId('')
-
-  const updateProfile = (changes) => {
-    const cleanName = changes.name?.trim()
-    if (!cleanName) return false
-    updateActiveAccount((account) => ({
-      ...account,
-      ...changes,
-      name: cleanName,
-      settings: { ...account.settings, name: cleanName },
-    }))
-    return true
-  }
-
-  const setSettings = (nextSettings) => {
-    updateActiveAccount((account) => {
-      const resolved = typeof nextSettings === 'function' ? nextSettings(account.settings || {}) : nextSettings
-      const cleanName = resolved.name?.trim() || account.name
-      return { ...account, name: cleanName, settings: { ...resolved, name: cleanName } }
+    if (!supabase) throw new Error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.')
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
     })
+    if (error) throw new Error(authErrorMessage(error))
+    if (data.session) {
+      const previousUserId = sessionRef.current?.user?.id
+      if (previousUserId !== data.session.user.id) {
+        setStoredBooks([])
+        setBooksOwnerId(null)
+        setBooksStatus('loading')
+        setBooksError('')
+      }
+      sessionRef.current = data.session
+      setSession(data.session)
+      setAuthError('')
+    }
   }
 
-  const addBook = (book) => {
-    if (!activeAccountId) return false
-    const account = accountsRef.current.find((item) => item.id === activeAccountId)
-    if (!account) return false
-    const result = addBookToCollection(account.books || [], book)
-    if (!result.added) return false
-    commitAccounts(accountsRef.current.map((item) => item.id === activeAccountId ? { ...item, books: result.books } : item))
+  const logout = async () => {
+    if (!supabase) return
+    const { error } = await supabase.auth.signOut()
+    if (error) throw new Error(authErrorMessage(error, 'logout'))
+    sessionRef.current = null
+    setSession(null)
+    setStoredBooks([])
+    setBooksOwnerId(null)
+    setBooksStatus('ready')
+    setBooksError('')
+  }
+
+  const updateProfile = async ({ name }) => {
+    const cleanName = name?.trim()
+    if (!cleanName || !supabase) return false
+    const { data, error } = await supabase.auth.updateUser({ data: { display_name: cleanName } })
+    if (error) throw new Error(authErrorMessage(error, 'profile'))
+    if (data.user && sessionRef.current) {
+      const nextSession = { ...sessionRef.current, user: data.user }
+      sessionRef.current = nextSession
+      setSession(nextSession)
+    }
     return true
   }
 
-  const updateBook = (id, changes) => updateActiveAccount((account) => ({
-    ...account,
-    books: updateBookInCollection(account.books || [], id, changes),
-  }))
+  const refreshBooks = async () => {
+    const userId = sessionRef.current?.user?.id
+    if (!userId) return false
+    setBooksStatus('loading')
+    setBooksError('')
+    try {
+      const nextBooks = await fetchUserBooks(userId)
+      if (sessionRef.current?.user?.id !== userId) return false
+      setStoredBooks(nextBooks)
+      setBooksOwnerId(userId)
+      setBooksStatus('ready')
+      return true
+    } catch (error) {
+      if (sessionRef.current?.user?.id !== userId) return false
+      setBooksError(error.message)
+      setBooksStatus('error')
+      return false
+    }
+  }
 
-  const removeBook = (id) => updateActiveAccount((account) => ({
-    ...account,
-    books: removeBookFromCollection(account.books || [], id),
-  }))
+  const addBook = async (book) => {
+    const userId = sessionRef.current?.user?.id
+    if (!userId) throw new Error('Entre na sua conta para adicionar livros.')
+    if (books.some((item) => item.googleBooksId === book.googleBooksId)) return false
+    const result = await insertUserBook(book, userId)
+    if (!result.added) return false
+    if (sessionRef.current?.user?.id === userId) {
+      setStoredBooks((current) => [result.book, ...current])
+      setBooksOwnerId(userId)
+      setBooksStatus('ready')
+      setBooksError('')
+    }
+    return true
+  }
 
-  const clearBooks = () => updateActiveAccount((account) => ({ ...account, books: [] }))
+  const updateBook = async (id, changes) => {
+    const userId = sessionRef.current?.user?.id
+    if (!userId) throw new Error('Entre na sua conta para atualizar livros.')
+    const updatedBook = await updateUserBook(id, changes, userId)
+    if (sessionRef.current?.user?.id === userId) {
+      setStoredBooks((current) => current.map((book) => book.id === id ? updatedBook : book))
+      setBooksOwnerId(userId)
+      setBooksStatus('ready')
+      setBooksError('')
+    }
+    return updatedBook
+  }
 
-  const value = useMemo(() => ({
-    accountsCount: accounts.length,
+  const removeBook = async (id) => {
+    const userId = sessionRef.current?.user?.id
+    if (!userId) throw new Error('Entre na sua conta para remover livros.')
+    const removed = await removeUserBook(id, userId)
+    if (removed && sessionRef.current?.user?.id === userId) {
+      setStoredBooks((current) => current.filter((book) => book.id !== id))
+      setBooksOwnerId(userId)
+      setBooksStatus('ready')
+      setBooksError('')
+    }
+    return removed
+  }
+
+  const clearBooks = async () => {
+    const userId = sessionRef.current?.user?.id
+    if (!userId) throw new Error('Entre na sua conta para limpar a biblioteca.')
+    await clearUserBooks(userId)
+    if (sessionRef.current?.user?.id === userId) {
+      setStoredBooks([])
+      setBooksOwnerId(userId)
+      setBooksStatus('ready')
+      setBooksError('')
+    }
+  }
+
+  const importBooks = async (legacyBooks) => {
+    const userId = sessionRef.current?.user?.id
+    if (!userId) throw new Error('Entre na sua conta para importar livros.')
+    const mapped = legacyBooks.map(fromLegacyBook)
+    const normalized = mapped.filter(Boolean)
+    const result = await insertImportedBooks(normalized, userId)
+    if (sessionRef.current?.user?.id === userId && result.books.length) {
+      setStoredBooks((current) => [...result.books, ...current]
+        .sort((a, b) => new Date(b.addedAt) - new Date(a.addedAt)))
+    }
+    if (sessionRef.current?.user?.id === userId) {
+      setBooksOwnerId(userId)
+      setBooksStatus('ready')
+      setBooksError('')
+    }
+    return { ...result, skipped: result.skipped + mapped.length - normalized.length }
+  }
+
+  const value = {
     user,
     isAuthenticated: Boolean(user),
+    isInitializing: authLoading,
+    authError,
     books,
+    booksStatus,
+    booksError,
+    refreshBooks,
     settings,
     registerAccount,
     loginAccount,
     logout,
     updateProfile,
-    setSettings,
     addBook,
     updateBook,
     removeBook,
     clearBooks,
-  }), [accounts.length, activeAccountId, books, settings, user])
+    importBooks,
+  }
 
   return <BooksContext.Provider value={value}>{children}</BooksContext.Provider>
 }

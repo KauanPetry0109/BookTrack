@@ -22,8 +22,23 @@ export default function Library() {
     const matchesSearch = `${book.title} ${book.authors?.join(' ')}`.toLowerCase().includes(search.toLowerCase())
     return matchesSearch && (status === 'all' || book.status === status) && (!favoritesOnly || book.favorite)
   }).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title, 'pt-BR') : new Date(b.addedAt) - new Date(a.addedAt)), [books, search, status, sort, favoritesOnly])
-  const toggleFavorite = (book) => { updateBook(book.id, { favorite: !book.favorite }); notify(book.favorite ? 'Livro removido dos favoritos.' : 'Livro adicionado aos favoritos.') }
-  const confirmDelete = () => { removeBook(pendingDelete.id); notify('Livro removido da biblioteca.'); setPendingDelete(null) }
+  const toggleFavorite = async (book) => {
+    try {
+      await updateBook(book.id, { favorite: !book.favorite })
+      notify(book.favorite ? 'Livro removido dos favoritos.' : 'Livro adicionado aos favoritos.')
+    } catch (error) {
+      notify(error.message, 'info')
+    }
+  }
+  const confirmDelete = async () => {
+    try {
+      const removed = await removeBook(pendingDelete.id)
+      if (removed) notify('Livro removido da biblioteca.')
+      setPendingDelete(null)
+    } catch (error) {
+      notify(error.message, 'info')
+    }
+  }
 
   return <div className="page-stack library-page"><section className="library-summary"><div className="library-icon"><LibraryBig size={21} /></div><div><span className="eyebrow">SUA COLEÇÃO PARTICULAR</span><h1>Uma estante feita por você.</h1><p>{books.length} {books.length === 1 ? 'livro guardado' : 'livros guardados'} na sua biblioteca.</p></div><div className="library-total"><strong>{books.length.toString().padStart(2, '0')}</strong><span>TÍTULOS</span></div></section>
     {books.length > 0 ? <><div className="library-toolbar"><BookSearch value={search} onChange={setSearch} onSubmit={() => {}} placeholder="Buscar na biblioteca..." label="Buscar na biblioteca" /><BookFilters status={status} onStatusChange={setStatus} sort={sort} onSortChange={setSort} favoritesOnly={favoritesOnly} onFavoritesChange={setFavoritesOnly} view={view} onViewChange={setView}/></div>

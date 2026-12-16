@@ -5,7 +5,7 @@ import AuthLayout from '../components/auth/AuthLayout.jsx'
 import { useBooks } from '../hooks/useBooks.js'
 
 export default function Login() {
-  const { loginAccount } = useBooks()
+  const { loginAccount, authError } = useBooks()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -29,10 +29,10 @@ export default function Login() {
     <form className="auth-form" onSubmit={submit}>
       <label className="field-label" htmlFor="login-email">E-mail<input id="login-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@exemplo.com" /></label>
       <label className="field-label" htmlFor="login-password">Senha<input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Sua senha" /></label>
-      {error && <p className="auth-error" role="alert">{error}</p>}
+      {(error || authError) && <p className="auth-error" role="alert">{error || authError}</p>}
       <button className="button button-primary auth-submit" type="submit" disabled={submitting}>{submitting ? 'Entrando...' : 'Entrar'} {!submitting && <ArrowRight size={16} />}</button>
     </form>
     <p className="auth-switch">Ainda não tem conta? <Link to="/cadastro">Criar minha conta</Link></p>
-    <div className="auth-security"><LockKeyhole size={14} /><span>Sua senha não é enviada. Como a conta é local, não há recuperação online.</span></div>
+    <div className="auth-security"><LockKeyhole size={14} /><span>A sessão fica salva neste navegador. Para sair, use a opção no perfil da conta.</span></div>
   </AuthLayout>
 }

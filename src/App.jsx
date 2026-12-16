@@ -11,14 +11,17 @@ import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { useBooks } from './hooks/useBooks.js'
+import LoadingSpinner from './components/common/LoadingSpinner.jsx'
 
 function ProtectedRoutes() {
-  const { isAuthenticated } = useBooks()
+  const { isAuthenticated, isInitializing, booksStatus } = useBooks()
+  if (isInitializing || (isAuthenticated && booksStatus === 'loading')) return <LoadingSpinner label="Carregando sua conta e biblioteca..." />
   return isAuthenticated ? <Outlet /> : <Navigate to="/entrar" replace />
 }
 
 function GuestRoutes() {
-  const { isAuthenticated } = useBooks()
+  const { isAuthenticated, isInitializing } = useBooks()
+  if (isInitializing) return <LoadingSpinner label="Verificando sua sessão..." />
   return isAuthenticated ? <Navigate to="/" replace /> : <Outlet />
 }
 

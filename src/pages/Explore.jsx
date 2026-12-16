@@ -46,9 +46,13 @@ export default function Explore() {
     finally { setLoading(false) }
   }
 
-  const handleAdd = (volume) => {
-    const didAdd = addBook(makeBook(volume))
-    notify(didAdd ? 'Livro adicionado à sua biblioteca.' : 'Este livro já está na sua biblioteca.', didAdd ? 'success' : 'info')
+  const handleAdd = async (volume) => {
+    try {
+      const didAdd = await addBook(makeBook(volume))
+      notify(didAdd ? 'Livro adicionado à sua biblioteca.' : 'Este livro já está na sua biblioteca.', didAdd ? 'success' : 'info')
+    } catch (error) {
+      notify(error.message, 'info')
+    }
   }
 
   const detailInfo = details?.volumeInfo || {}

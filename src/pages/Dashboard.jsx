@@ -19,7 +19,14 @@ export default function Dashboard() {
   const favorites = books.filter((book) => book.favorite)
   const averageProgress = books.length ? Math.round(books.reduce((sum, book) => sum + getProgress(book), 0) / books.length) : 0
   const recent = [...books].sort((a, b) => new Date(b.addedAt) - new Date(a.addedAt)).slice(0, 4)
-  const toggleFavorite = (book) => { updateBook(book.id, { favorite: !book.favorite }); notify(book.favorite ? 'Livro removido dos favoritos.' : 'Livro adicionado aos favoritos.') }
+  const toggleFavorite = async (book) => {
+    try {
+      await updateBook(book.id, { favorite: !book.favorite })
+      notify(book.favorite ? 'Livro removido dos favoritos.' : 'Livro adicionado aos favoritos.')
+    } catch (error) {
+      notify(error.message, 'info')
+    }
+  }
 
   return <div className="page-stack dashboard-page">
     <section className="welcome-panel"><div><span className="eyebrow"><Sparkles size={14} /> SEU CANTINHO DE LEITURA</span><h1>Olá, {settings.name || 'Leitor'}.</h1><p>Uma boa história sempre encontra espaço na rotina.</p><Link className="button button-light" to="/explorar">Encontrar um livro <ArrowRight size={16} /></Link></div><div className="welcome-art" aria-hidden="true"><div className="art-book art-book-one" /><div className="art-book art-book-two" /><div className="art-orbit" /></div></section>

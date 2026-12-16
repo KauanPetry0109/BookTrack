@@ -8,6 +8,6 @@ export default function AuthLayout({ children, subtitle }) {
       <div className="auth-book-art" aria-hidden="true"><span className="auth-book-spine auth-spine-one" /><span className="auth-book-spine auth-spine-two" /><span className="auth-book-spine auth-spine-three" /><span className="auth-book-ring" /></div>
       <div className="auth-quote"><Quote size={16} /><span>{subtitle}</span></div>
     </section>
-    <section className="auth-main"><div className="auth-main-inner">{children}</div><p className="auth-local-note">Sua conta e sua biblioteca ficam salvas neste dispositivo.</p></section>
+    <section className="auth-main"><div className="auth-main-inner">{children}</div><p className="auth-local-note">Sua sessão fica salva neste navegador e seus livros ficam vinculados à conta Supabase.</p></section>
   </main>
 }

@@ -686,7 +686,8 @@
 
 .field-label select,
 .field-label input,
-.settings-name-row input {
+.settings-name-row input,
+.settings-name-row select {
   width: 100%;
   height: 41px;
   padding: 0 11px;
@@ -700,7 +701,8 @@
 
 .field-label select:focus,
 .field-label input:focus,
-.settings-name-row input:focus {
+.settings-name-row input:focus,
+.settings-name-row select:focus {
   border-color: #a9bcaa;
   box-shadow: 0 0 0 3px #dce6dc80;
 }
@@ -1395,6 +1397,17 @@
   line-height: 1.5;
 }
 
+.auth-success {
+  margin: 0;
+  padding: 10px 12px;
+  color: #557052;
+  border: 1px solid #d8e6d4;
+  border-radius: 5px;
+  background: #f5faf3;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .auth-switch {
   margin: 20px 0 0;
   color: #83877f;
@@ -1427,6 +1440,16 @@
 .auth-security svg {
   flex: 0 0 auto;
   color: #809280;
+}
+
+.legacy-import-status {
+  margin-top: 12px !important;
+  margin-bottom: 0 !important;
+  color: #557052 !important;
+}
+
+.collection-error {
+  margin: 12px 24px 0;
 }
 
 .auth-local-note {

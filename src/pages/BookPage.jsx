@@ -24,19 +24,40 @@ export default function BookPage() {
 
   if (!book) return <div className="page-stack"><EmptyState title="Não encontramos esse livro" description="Ele pode ter sido removido da sua biblioteca." action={<Link to="/biblioteca" className="button button-outline">Voltar para a biblioteca</Link>} /></div>
 
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault()
     let page = Number(currentPage)
     if (!Number.isInteger(page) || page < 0) { notify('Informe um número inteiro de página, igual ou maior que zero.', 'info'); return }
     if (book.pageCount && page > book.pageCount) { notify(`A página atual não pode passar de ${book.pageCount}.`, 'info'); return }
     if (status === 'completed' && book.pageCount) page = book.pageCount
-    updateBook(book.id, { status, currentPage: page, rating })
-    setCurrentPage(String(page))
-    notify('Informações do livro atualizadas.')
+    try {
+      await updateBook(book.id, { status, currentPage: page, rating })
+      setCurrentPage(String(page))
+      notify('Informações do livro atualizadas.')
+    } catch (error) {
+      notify(error.message, 'info')
+    }
   }
 
-  const completeBook = () => { setStatus('completed'); setCurrentPage(String(book.pageCount || currentPage)); updateBook(book.id, { status: 'completed', currentPage: book.pageCount || Number(currentPage) || 0 }); notify('Leitura marcada como concluída.') }
-  const toggleFavorite = () => { updateBook(book.id, { favorite: !book.favorite }); notify(book.favorite ? 'Livro removido dos favoritos.' : 'Livro adicionado aos favoritos.') }
+  const completeBook = async () => {
+    const page = book.pageCount || Number(currentPage) || 0
+    try {
+      await updateBook(book.id, { status: 'completed', currentPage: page })
+      setStatus('completed')
+      setCurrentPage(String(page))
+      notify('Leitura marcada como concluída.')
+    } catch (error) {
+      notify(error.message, 'info')
+    }
+  }
+  const toggleFavorite = async () => {
+    try {
+      await updateBook(book.id, { favorite: !book.favorite })
+      notify(book.favorite ? 'Livro removido dos favoritos.' : 'Livro adicionado aos favoritos.')
+    } catch (error) {
+      notify(error.message, 'info')
+    }
+  }
   const parsedPage = Number(currentPage)
 
   return <div className="page-stack book-page"><Link className="back-link" to="/biblioteca"><ArrowLeft size={16} /> Voltar para a biblioteca</Link>
