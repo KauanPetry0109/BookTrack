@@ -129,9 +129,45 @@
   color: #c6c7c1;
 }
 
-.sidebar-close,
-.menu-trigger,
+.menu-trigger {
+  position: relative;
+  z-index: 21;
+  display: grid;
+}
+
 .sidebar-scrim {
+  display: none;
+}
+
+.app-shell.sidebar-is-collapsed .sidebar {
+  width: 76px;
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+.app-shell.sidebar-is-collapsed .main-column {
+  margin-left: 76px;
+}
+
+.app-shell.sidebar-is-collapsed .brand-row {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-shell.sidebar-is-collapsed .brand-name,
+.app-shell.sidebar-is-collapsed .sidebar-caption,
+.app-shell.sidebar-is-collapsed .sidebar-note,
+.app-shell.sidebar-is-collapsed .sidebar-version {
+  display: none;
+}
+
+.app-shell.sidebar-is-collapsed .nav-link {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+.app-shell.sidebar-is-collapsed .nav-link span {
   display: none;
 }
 
@@ -177,6 +213,13 @@
   color: #686e66;
   font-size: 12px;
   font-weight: 500;
+  padding: 5px 8px;
+  border-radius: 999px;
+  transition: background .18s ease;
+}
+
+.topbar-user:hover {
+  background: #eeefe9;
 }
 
 .user-avatar {
@@ -219,13 +262,45 @@
     transform: translateX(0);
   }
 
-  .sidebar-close,
   .menu-trigger {
     display: grid;
   }
 
-  .sidebar-close {
-    margin-left: auto;
+  .app-shell.sidebar-is-collapsed .sidebar {
+    width: min(290px, 84vw);
+    padding: 27px 18px 18px;
+  }
+
+  .app-shell.sidebar-is-collapsed .main-column {
+    margin-left: 0;
+  }
+
+  .app-shell.sidebar-is-collapsed .brand-row {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  .app-shell.sidebar-is-collapsed .brand-name,
+  .app-shell.sidebar-is-collapsed .sidebar-version {
+    display: initial;
+  }
+
+  .app-shell.sidebar-is-collapsed .sidebar-caption {
+    display: block;
+  }
+
+  .app-shell.sidebar-is-collapsed .sidebar-note {
+    display: block;
+  }
+
+  .app-shell.sidebar-is-collapsed .nav-link {
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 13px;
+  }
+
+  .app-shell.sidebar-is-collapsed .nav-link span {
+    display: inline;
   }
 
   .sidebar-scrim {

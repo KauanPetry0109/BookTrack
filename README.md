@@ -21,6 +21,8 @@ BookTrack é uma aplicação web para pesquisar livros, organizar uma biblioteca
 ## Funcionalidades
 
 - Dashboard com estatísticas calculadas a partir da biblioteca salva.
+- Cadastro e login locais, com uma biblioteca independente para cada conta neste navegador.
+- Perfil acessível pelo botão de usuário no cabeçalho, edição do nome e troca de conta.
 - Pesquisa de livros por título, autor ou assunto no catálogo Google Books, com paginação, estados de carregamento, erros e detalhes.
 - Biblioteca com busca, filtro por status e favoritos, ordenação por título ou data de inclusão e visualização em grade ou lista.
 - Detalhes do livro com edição de status, página atual, avaliação e favorito.
@@ -55,7 +57,7 @@ Os resultados da API só são salvos na biblioteca quando a pessoa escolhe adici
 
 ## LocalStorage
 
-Os livros são salvos em `booktrack.books`, e as preferências de exibição são salvas em `booktrack.settings`. A persistência é feita por um hook que carrega o valor inicial e grava alterações no LocalStorage. Os dados permanecem no mesmo navegador e dispositivo; limpar os dados do navegador ou usar a opção de limpar biblioteca remove essa coleção. Não há backend nem sincronização entre dispositivos.
+As contas e suas bibliotecas são salvas em `booktrack.accounts`, e a sessão atual em `booktrack.session`. A primeira conta criada importa a biblioteca antiga, caso existam dados em `booktrack.books` e `booktrack.settings`. Cada conta mantém livros e preferências separados no LocalStorage. As senhas são derivadas com PBKDF2 antes de salvar; não são enviadas a um servidor. Essa autenticação local serve para separar perfis neste navegador, sem backend nem sincronização entre dispositivos ou recuperação online de senha. Limpar os dados do navegador remove as contas e bibliotecas locais.
 
 O estado de cada livro inclui um identificador local, o ID do Google Books, dados bibliográficos, status, página atual, avaliação, favorito e data de inclusão. O status de leitura pode ser `want-to-read`, `reading` ou `completed`.
 

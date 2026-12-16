@@ -5,11 +5,11 @@ import { useToast } from '../components/common/Toast.jsx'
 import ConfirmationModal from '../components/common/ConfirmationModal.jsx'
 
 export default function Settings() {
-  const { books, settings, setSettings, clearBooks } = useBooks()
+  const { books, settings, updateProfile, clearBooks } = useBooks()
   const [name, setName] = useState(settings.name || '')
   const [confirmClear, setConfirmClear] = useState(false)
   const notify = useToast()
-  const saveName = (event) => { event.preventDefault(); const cleanName = name.trim(); if (!cleanName) { notify('Digite um nome para exibir no dashboard.', 'info'); return }; setSettings((current) => ({ ...current, name: cleanName })); notify('Nome atualizado com sucesso.') }
+  const saveName = (event) => { event.preventDefault(); const cleanName = name.trim(); if (!cleanName) { notify('Digite um nome para exibir no dashboard.', 'info'); return }; updateProfile({ name: cleanName }); notify('Nome atualizado com sucesso.') }
   const eraseLibrary = () => { clearBooks(); setConfirmClear(false); notify('Sua biblioteca foi limpa.') }
 
   return <div className="page-stack settings-page"><section className="simple-page-intro"><span className="eyebrow">PREFERÊNCIAS</span><h1>Seu espaço, do seu jeito.</h1><p>Alguns ajustes para deixar o BookTrack com a sua cara.</p></section>
