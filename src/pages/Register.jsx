@@ -31,7 +31,7 @@ export default function Register() {
   }
 
   return <AuthLayout subtitle="Cada leitor tem uma história. Esta estante é sua.">
-    <div className="auth-card-heading"><span className="auth-card-icon"><BookOpen size={20} /></span><span className="eyebrow">COMECE POR AQUI</span><h2>Crie sua conta</h2><p>Depois de entrar, você pode importar uma biblioteca existente deste navegador.</p></div>
+    <div className="auth-card-heading"><span className="auth-card-icon"><BookOpen size={20} /></span><span className="eyebrow">COMECE POR AQUI</span><h2>Crie sua conta</h2><p>Depois de entrar, pesquise livros e monte sua biblioteca pessoal.</p></div>
     <form className="auth-form" onSubmit={submit}>
       <label className="field-label" htmlFor="register-name">Como podemos chamar você?<input id="register-name" type="text" autoComplete="name" maxLength={40} required value={name} onChange={(event) => setName(event.target.value)} placeholder="Seu nome" /></label>
       <label className="field-label" htmlFor="register-email">E-mail<input id="register-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@exemplo.com" /></label>

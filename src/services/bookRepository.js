@@ -3,7 +3,6 @@ import { databaseErrorMessage } from './supabaseErrors.js'
 
 const TABLE = 'books'
 const VALID_STATUSES = new Set(['want-to-read', 'reading', 'completed'])
-const WRITE_BATCH_SIZE = 50
 
 function requireClient() {
   if (!supabase) throw new Error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.')
@@ -88,48 +87,6 @@ export async function insertUserBook(book, userId) {
   return { added: true, book: toBook(data) }
 }
 
-export async function insertImportedBooks(books, userId) {
-  const client = requireClient()
-  const usable = books.filter(ensureInsertable)
-  const uniqueByGoogleId = new Map()
-  usable.forEach((book) => {
-    const googleBooksId = String(book.googleBooksId)
-    if (!uniqueByGoogleId.has(googleBooksId)) uniqueByGoogleId.set(googleBooksId, book)
-  })
-  const candidates = [...uniqueByGoogleId.values()]
-  const existingIds = new Set()
-
-  for (let index = 0; index < candidates.length; index += WRITE_BATCH_SIZE) {
-    const ids = candidates.slice(index, index + WRITE_BATCH_SIZE).map((book) => String(book.googleBooksId))
-    const { data, error } = await client.from(TABLE)
-      .select('google_books_id')
-      .eq('user_id', userId)
-      .in('google_books_id', ids)
-    if (error) throw new Error(databaseErrorMessage(error, 'load'))
-    for (const row of data || []) existingIds.add(String(row.google_books_id))
-  }
-
-  const rows = candidates
-    .filter((book) => !existingIds.has(String(book.googleBooksId)))
-    .map((book) => toRow(book, userId))
-  const inserted = []
-
-  for (let index = 0; index < rows.length; index += WRITE_BATCH_SIZE) {
-    const { data, error } = await client.from(TABLE)
-      .insert(rows.slice(index, index + WRITE_BATCH_SIZE))
-      .select('*')
-    if (error) throw new Error(databaseErrorMessage(error, 'save'))
-    inserted.push(...(data || []).map(toBook))
-  }
-
-  return {
-    books: inserted,
-    imported: inserted.length,
-    duplicates: usable.length - inserted.length,
-    skipped: books.length - usable.length,
-  }
-}
-
 export async function updateUserBook(bookId, changes, userId) {
   const client = requireClient()
   const fields = {}
@@ -165,34 +122,6 @@ export async function clearUserBooks(userId) {
   const client = requireClient()
   const { error } = await client.from(TABLE).delete().eq('user_id', userId)
   if (error) throw new Error(databaseErrorMessage(error, 'clear'))
-}
-
-export function fromLegacyBook(book) {
-  const title = String(book?.title || '').trim()
-  const googleBooksId = String(book?.googleBooksId || book?.google_books_id || '').trim()
-  if (!title || !googleBooksId) return null
-  const status = VALID_STATUSES.has(book.status) ? book.status : 'want-to-read'
-  const pageCount = Math.max(0, Math.trunc(Number(book.pageCount ?? book.page_count) || 0))
-  const currentPage = Math.max(0, Math.trunc(Number(book.currentPage ?? book.current_page) || 0))
-  const rating = Math.min(5, Math.max(0, Math.trunc(Number(book.rating) || 0)))
-  return {
-    id: crypto.randomUUID(),
-    googleBooksId,
-    title,
-    authors: Array.isArray(book.authors)
-      ? book.authors.filter((author) => typeof author === 'string')
-      : (typeof book.authors === 'string' && book.authors ? [book.authors] : []),
-    publisher: String(book.publisher || ''),
-    publishedDate: String(book.publishedDate || book.published_date || ''),
-    description: String(book.description || ''),
-    pageCount,
-    thumbnail: String(book.thumbnail || ''),
-    status,
-    currentPage: pageCount ? Math.min(pageCount, currentPage) : currentPage,
-    rating,
-    favorite: Boolean(book.favorite),
-    addedAt: book.addedAt || book.added_at || new Date().toISOString(),
-  }
 }
 
 export { toBook }

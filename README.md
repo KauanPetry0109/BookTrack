@@ -8,7 +8,7 @@ BookTrack é uma aplicação web para pesquisar livros, organizar uma biblioteca
 - React Router DOM e Lucide React
 - Supabase Auth e Postgres com Row Level Security (RLS)
 - Google Books API
-- LocalStorage para manter a sessão do Supabase e preservar bibliotecas locais antigas até sua importação
+- LocalStorage para manter a sessão do Supabase
 
 ## Funcionalidades
 
@@ -18,7 +18,6 @@ BookTrack é uma aplicação web para pesquisar livros, organizar uma biblioteca
 - Status `want-to-read`, `reading` e `completed`, progresso por página, avaliação de uma a cinco estrelas e favoritos.
 - Painel com estatísticas, lista de leituras em andamento e livros adicionados recentemente.
 - Busca, filtros, ordenação, visualização em grade ou lista e remoção de livros.
-- Importação manual de uma coleção local antiga para a conta autenticada. A importação copia apenas livros e dados de leitura; não envia senhas ou hashes locais e não apaga a origem.
 - Perfil, alteração do nome exibido, saída da conta e limpeza confirmada da biblioteca.
 
 ## Configuração
@@ -41,12 +40,6 @@ A aplicação usa `public.books` com os campos `id`, `user_id`, `google_books_id
 Na inspeção da tabela atual, os campos `publisher` e `published_date` não estavam presentes. A migração [202612160001_add_book_metadata.sql](supabase/migrations/202612160001_add_book_metadata.sql) os adiciona como texto para manter os metadados exibidos nas telas de detalhes. Aplique esse arquivo no SQL Editor do Supabase antes de usar a nova versão.
 
 As políticas RLS devem permitir `SELECT`, `INSERT`, `UPDATE` e `DELETE` apenas quando `auth.uid() = user_id`; para inserção e atualização, a mesma condição deve ser aplicada com `WITH CHECK`. O cliente também filtra as operações pelo `user_id` da sessão, mas a autorização final continua sendo responsabilidade do RLS.
-
-## Importação da biblioteca local antiga
-
-Após entrar, abra **Conta** e escolha a coleção local a importar. Se houver mais de uma conta antiga no navegador, selecione explicitamente a origem correta. A importação ignora livros incompletos e duplicados na conta de destino. Os dados locais permanecem no navegador, então a importação pode ser repetida para incluir livros adicionados depois. As credenciais locais antigas nunca são copiadas para o Supabase.
-
-A sessão Supabase fica salva pelo cliente oficial no LocalStorage do navegador e é restaurada nas próximas visitas. A biblioteca e os dados de leitura são consultados no Supabase. Apagar os dados do navegador encerra a sessão local, mas não apaga a biblioteca remota.
 
 ## Google Books API
 

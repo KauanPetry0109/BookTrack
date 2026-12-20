@@ -4,8 +4,6 @@ import { supabase } from '../lib/supabase.js'
 import {
   clearUserBooks,
   fetchUserBooks,
-  fromLegacyBook,
-  insertImportedBooks,
   insertUserBook,
   removeUserBook,
   updateUserBook,
@@ -255,24 +253,6 @@ export function BooksProvider({ children }) {
     }
   }
 
-  const importBooks = async (legacyBooks) => {
-    const userId = sessionRef.current?.user?.id
-    if (!userId) throw new Error('Entre na sua conta para importar livros.')
-    const mapped = legacyBooks.map(fromLegacyBook)
-    const normalized = mapped.filter(Boolean)
-    const result = await insertImportedBooks(normalized, userId)
-    if (sessionRef.current?.user?.id === userId && result.books.length) {
-      setStoredBooks((current) => [...result.books, ...current]
-        .sort((a, b) => new Date(b.addedAt) - new Date(a.addedAt)))
-    }
-    if (sessionRef.current?.user?.id === userId) {
-      setBooksOwnerId(userId)
-      setBooksStatus('ready')
-      setBooksError('')
-    }
-    return { ...result, skipped: result.skipped + mapped.length - normalized.length }
-  }
-
   const value = {
     user,
     isAuthenticated: Boolean(user),
@@ -291,7 +271,6 @@ export function BooksProvider({ children }) {
     updateBook,
     removeBook,
     clearBooks,
-    importBooks,
   }
 
   return <BooksContext.Provider value={value}>{children}</BooksContext.Provider>
